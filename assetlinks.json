@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.netlify.clinquant_sunburst_e10b70.twa",
+        "sha256_cert_fingerprints": ["E1:B1:B7:60:DD:69:8C:2A:45:F3:16:34:EC:8E:ED:7C:6E:03:73:78:B7:93:8F:9D:4E:3D:45:74:E6:26:6D:D8"]
+      }
+    }]
