@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7c3aed"><link rel="manifest" href="manifest.json">
+<title>NearVoice</title><link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#f3f1ff;--fg:#1d1840;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#110e26;--fg:#eeecff;--card:#211c45}}
+html,body{margin:0;height:100%;overscroll-behavior:none}
+body{background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;user-select:none;-webkit-tap-highlight-color:transparent}
+section{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom)}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#7c3aed,#06b6d4);color:#fff;padding:14px;padding-top:calc(14px + env(safe-area-inset-top))}
+header b{flex:1;font-size:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+input,button{box-sizing:border-box;border:0;border-radius:16px;padding:13px;font:inherit;background:var(--card);color:var(--fg);user-select:text;min-width:0}
+button{background:#5b3fe0;color:#fff;font-weight:600}
+button:active{transform:scale(.95)}
+header button{background:#ffffff33;padding:10px 14px}
+.stop{background:#dc2647}
+.item{display:block;text-align:left;background:var(--card);color:var(--fg);flex:none}
+.item small{display:block;opacity:.6;font-weight:400}
+.bar{display:flex;gap:8px;padding:8px}.bar input{flex:1}
+.body p{margin:0;padding:9px 13px;border-radius:16px;background:var(--card);align-self:flex-start;max-width:85%;overflow-wrap:anywhere;user-select:text}
+.body p.me{align-self:flex-end;background:#5b3fe0;color:#fff}
+audio{max-width:230px;display:block}
+#callui{position:fixed;inset:0;background:#110e26;color:#fff;z-index:5;justify-content:flex-end;text-align:center}
+#rv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#lv{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));width:30%;border-radius:16px}
+#callui div{position:relative;padding:16px;display:flex;gap:10px;justify-content:center}
+#cn{position:relative;font-size:22px}
+#st{position:fixed;left:0;right:0;bottom:80px;text-align:center;pointer-events:none;z-index:9}
+#st span{background:#000c;color:#fff;border-radius:12px;padding:6px 12px}
+#home,#chat,#callui{box-sizing:border-box;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+#st{bottom:150px}
+</style></head><body>
+<section id="form" hidden><header><b>NearVoice</b></header><div class="body">
+<input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
+<label>Photo (optional) <input id="pic" type="file" accept="image/*"></label><button id="save">Save</button></div></section>
+<section id="home" hidden><header><b id="hi"></b><button id="set">Settings</button></header>
+<button id="allow" style="margin:8px">Allow call notifications</button><div class="body" id="list"></div>
+<div class="bar"><input id="fn" placeholder="Friend name" maxlength="30"><input id="fp" inputmode="numeric" placeholder="923001234567"><button id="addf">Save</button></div></section>
+<section id="chat" hidden><header><button id="back" aria-label="Back">←</button><b id="who"></b><button id="vid" aria-label="Video call">📹</button><button id="voc" aria-label="Voice call">📞</button></header>
+<div class="body" id="log"></div>
+<div class="bar"><input id="txt" placeholder="Message"><button id="rec" aria-label="Record voice message">🎤</button><button id="send">Send</button></div></section>
+<section id="setui" hidden><header><button id="back2" aria-label="Back">←</button><b>Settings</b></header><div class="body">
+<div id="my"></div><button id="edit">Edit name and photo</button>
+<label>Ringtone (up to 1 MB) <input id="tone" type="file" accept="audio/*"></label><button id="test">Play ringtone</button><button id="deftone">Use default ringtone</button>
+<button id="out" class="stop">Log out</button></div></section>
+<section id="callui" hidden><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><span id="cn"></span>
+<div><button id="ans">Answer</button><button id="mute">Mute</button><button id="end" class="stop">End</button></div></section>
+<div id="st" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),P='merical-';
+let tm;const say=t=>{$('st').innerHTML='';const s=document.createElement('span');s.textContent=t;$('st').append(s);clearTimeout(tm);tm=setTimeout(()=>$('st').innerHTML='',4000)};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{say('Phone storage for this app is full')}};
+let me=load('mycall'),chats=load('nvchat',[]),friends=load('nvfriends',{}),tone=load('nvtone',''),photo=me?.photo||'';
+let dialing,dt,peer,call,media,to='',fresh=false,rec,ring,beep;
+const show=v=>['form','home','chat','setui'].forEach(i=>$(i).hidden=i!==v);
+const name=n=>friends[n]||'+'+n;
+const clean=s=>s.replace(/\D/g,'');
+const real=n=>{const p=window.libphonenumber?.parsePhoneNumberFromString('+'+n);return !!p&&p.isValid()&&['MOBILE','FIXED_LINE_OR_MOBILE'].includes(p.getType())&&p.number==='+'+n};
+const api=b=>fetch('/api/push',{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw 0;return r});
+async function subscribe(){
+  if(!me||window.Notification?.permission!=='granted')return;
+  try{
+    const {key}=await (await fetch('/api/push')).json(),reg=await navigator.serviceWorker.ready;
+    const sb=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    await api({op:'sub',num:me.num,sub:sb});
+  }catch{say('Could not turn on call notifications')}
+}
+$('allow').onclick=async()=>{if(await window.Notification?.requestPermission()==='granted'){await subscribe();$('allow').hidden=true}else say('Allow notifications in app settings')};
+function home(){
+  $('allow').hidden=window.Notification?.permission==='granted';
+  to='';show('home');$('hi').textContent=me.name;
+  const all=[...new Set([...chats.map(m=>m.n).reverse(),...Object.keys(friends)])];
+  $('list').replaceChildren(...all.map(n=>{const b=document.createElement('button'),s=document.createElement('small'),l=chats.findLast(m=>m.n===n);b.className='item';b.textContent=name(n);s.textContent=l?(l.a?'Voice message':l.x):'+'+n;b.append(s);b.onclick=()=>open_(n);return b}));
+  if(!all.length)$('list').textContent='Save a friend below to start.';
+}
+function draw(){
+  $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{const p=document.createElement('p');if(m.a){const a=document.createElement('audio');a.controls=true;a.src=m.x;p.append(a)}else p.textContent=m.x;if(m.mine)p.className='me';return p}));
+  $('log').scrollTop=1e7;
+}
+function open_(n){to=n;history.pushState(1,'');show('chat');$('who').textContent=name(n);draw()}
+function add(n,x,mine,a){
+  chats=[...chats,{n,x,mine,a}].slice(-150);
+  while(chats.length>1){try{localStorage.setItem('nvchat',JSON.stringify(chats));break}catch{chats.shift()}}
+  if(to===n)draw();else if(!$('home').hidden)home();
+}
+onpopstate=()=>{if(rec)rec.stop();if(me)home()};
+$('back').onclick=$('back2').onclick=()=>history.back();
+$('addf').onclick=()=>{const n=clean($('fp').value),f=$('fn').value.trim();if(!f||!real(n))return say('Enter a name and number with country code');friends[n]=f;keep('nvfriends',friends);$('fn').value=$('fp').value='';home()};
+function deliver(n,msg,done){
+  if(!peer?.open)return say('You are offline');
+  const c=peer.connect(P+n,{reliable:true});let ok=false;
+  c.on('open',()=>c.send(msg));
+  c.on('data',()=>{ok=true;done?.();c.close()});
+  setTimeout(()=>{if(!ok&&done){say('Not sent. Friend may be offline');c.close()}},20000);
+}
+$('send').onclick=()=>{const x=$('txt').value.trim(),n=to;if(x)deliver(n,{k:'t',x},()=>{add(n,x,true);$('txt').value=''})};
+$('rec').onclick=async()=>{
+  if(rec)return rec.stop();
+  const n=to;let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return say('Please allow the microphone')}
+  const parts=[],r=rec=new MediaRecorder(s,{audioBitsPerSecond:24000}),t=setTimeout(()=>r.state==='recording'&&r.stop(),60000);
+  r.ondataavailable=e=>parts.push(e.data);
+  r.onstop=()=>{clearTimeout(t);rec=null;$('rec').textContent='🎤';s.getTracks().forEach(t=>t.stop());const f=new FileReader();f.onload=()=>deliver(n,{k:'a',x:f.result},()=>{add(n,f.result,true,1);say('Sent')});f.readAsDataURL(new Blob(parts,{type:r.mimeType}))};
+  r.start();$('rec').textContent='⏹';say('Recording. Tap again to send');
+};
+function startRing(){
+  stopRing();navigator.vibrate?.([800,400,800,400,800]);
+  if(tone){ring=new Audio(tone);ring.loop=true;ring.play().catch(()=>{});return}
+  const c=new AudioContext(),go=()=>{const o=c.createOscillator();o.frequency.value=660;o.connect(c.destination);o.start();o.stop(c.currentTime+.6)};
+  go();const i=setInterval(go,1500);beep=()=>{clearInterval(i);c.close()};
+}
+function stopRing(){ring?.pause();ring=null;beep?.();beep=null;navigator.vibrate?.(0)}
+function reset(){
+  dialing=null;clearTimeout(dt);stopRing();media?.getTracks().forEach(t=>t.stop());media=null;
+  const c=call;call=null;c?.close();
+  $('rv').srcObject=$('lv').srcObject=null;$('callui').hidden=true;$('mute').textContent='Mute';
+}
+function hang(){if(call)deliver(call.peer.slice(P.length),{k:'end'});reset()}
+const getMedia=async video=>{try{return await navigator.mediaDevices.getUserMedia({audio:true,video})}catch{say('Please allow microphone and camera')}};
+function ui(n,incoming){$('callui').hidden=false;$('cn').textContent=name(n);$('ans').hidden=!incoming;$('mute').hidden=incoming}
+function wire(c){
+  call=c;
+  c.on('stream',s=>{if(call===c){dialing=null;clearTimeout(dt);stopRing();$('rv').srcObject=s;say('Connected')}});
+  c.on('close',()=>{if(call===c&&!dialing){reset();say('Call ended')}});
+}
+async function dial(video){
+  if(call||!peer?.open)return say(call?'Already in a call':'You are offline');
+  const n=to,s=await getMedia(video);if(!s)return;
+  media=s;$('lv').srcObject=video?s:null;ui(n);say('Calling...');
+  dialing={n,video};api({op:'ring',to:n,from:me.num,name:me.name,video}).catch(()=>{});
+  attempt();dt=setTimeout(()=>{hang();say('No answer')},50000);
+}
+function attempt(){
+  if(!dialing)return;const old=call;call=null;old?.close();
+  wire(peer.call(P+dialing.n,media,{metadata:{video:dialing.video}}));
+}
+$('voc').onclick=()=>dial(false);$('vid').onclick=()=>dial(true);
+$('ans').onclick=async()=>{
+  const c=call,v=!!c.metadata?.video,s=await getMedia(v);
+  if(!s)return;if(call!==c)return s.getTracks().forEach(t=>t.stop());
+  stopRing();media=s;$('lv').srcObject=v?s:null;$('ans').hidden=true;$('mute').hidden=false;c.answer(s);
+};
+$('end').onclick=hang;
+$('mute').onclick=()=>{const t=media?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute':'Unmute'}};
+function start(){
+  home();if(peer)return;
+  const p=peer=new Peer(P+me.num);
+  p.on('open',()=>{if(fresh){fresh=false;keep('mycall',me)}subscribe();say('Online')});
+  p.on('disconnected',()=>setTimeout(()=>p.destroyed||p.reconnect(),3000));
+  p.on('error',e=>{
+    if(e.type==='peer-unavailable'){if(dialing&&e.message.includes(P+dialing.n)){say('Waiting for friend to open the app...');setTimeout(attempt,4000)}else say('Friend is not online')}
+    else if(e.type==='unavailable-id'){
+      if(fresh){signup();say('This number is already logged in on another phone')}
+      else{peer=null;say('This number is open somewhere else. Trying again...');setTimeout(()=>me&&!peer&&start(),10000)}
+    }else say('Error: '+e.type);
+  });
+  p.on('call',c=>{
+    if(call)return c.close();
+    wire(c);ui(c.peer.slice(P.length),true);say(c.metadata?.video?'Incoming video call':'Incoming voice call');startRing();
+  });
+  p.on('connection',c=>c.on('data',m=>{
+    const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
+    if(m?.k==='end'){if(call?.peer===c.peer){reset();say('Call ended')}return}
+    if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1)}else add(n,x.slice(0,1000),false);
+    c.send('ok');say('Message from '+name(n));
+  }));
+}
+function signup(){reset();peer?.destroy();peer=me=null;fresh=false;$('ph').hidden=false;show('form')}
+$('set').onclick=()=>{history.pushState(1,'');show('setui');$('my').textContent=me.name+' (+'+me.num+')'};
+$('edit').onclick=()=>{$('nm').value=me.name;$('ph').hidden=true;show('form')};
+$('pic').onchange=async e=>{try{const b=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas'),m=Math.min(b.width,b.height);c.width=c.height=160;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,160,160);photo=c.toDataURL('image/jpeg',.8)}catch{say('Could not read that photo')}};
+$('tone').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>1e6)return say('Choose a file under 1 MB');const r=new FileReader();r.onload=()=>{if(keep('nvtone',r.result)){tone=r.result;say('Ringtone saved')}};r.readAsDataURL(f)};
+$('test').onclick=()=>{startRing();setTimeout(()=>call||stopRing(),4000)};
+$('deftone').onclick=()=>{tone='';localStorage.removeItem('nvtone');say('Default ringtone')};
+$('out').onclick=()=>{if(!confirm('Log out? Messages and friends on this phone will be deleted.'))return;api({op:'unsub',num:me.num}).catch(()=>{});signup();['mycall','nvchat','nvfriends','nvtone'].forEach(k=>localStorage.removeItem(k));chats=[];friends={};tone=photo='';$('nm').value=$('ph').value=''};
+$('save').onclick=()=>{
+  const nm=$('nm').value.trim(),num=me&&real(me.num)?me.num:clean($('ph').value);
+  if(!nm||!real(num))return say('Enter your name and a valid mobile number with country code');
+  fresh=!peer;me={name:nm,num,photo};if(!fresh)keep('mycall',me);else say('Connecting...');start();
+};
+if(me&&real(me.num))start();else{me=null;show('form')}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
