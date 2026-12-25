@@ -33,6 +33,23 @@ audio{max-width:230px;display:block}
 #st span{background:#000c;color:#fff;border-radius:12px;padding:6px 12px}
 #home,#chat,#callui{box-sizing:border-box;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
 #st{bottom:150px}
+section:not([hidden]){animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@keyframes pulse{from{box-shadow:0 0 0 0 #8b5cf688}to{box-shadow:0 0 0 34px #8b5cf600}}
+button{transition:transform .12s}
+.item{position:relative;padding-left:74px;min-height:66px;border-radius:20px}
+.item::before{content:attr(data-i);position:absolute;left:14px;top:10px;width:46px;height:46px;line-height:46px;border-radius:50%;text-align:center;font-size:20px;color:#fff;background:linear-gradient(135deg,#7c3aed,#06b6d4)}
+#callui{background:radial-gradient(circle at 50% 25%,#3b2a7a,#0b0920 70%);align-items:center;justify-content:space-between}
+#rv,#lv{opacity:0}#rv.on,#lv.on{opacity:1}
+#lv{object-fit:cover;aspect-ratio:3/4}
+#who2{position:relative;margin-top:calc(70px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:14px;text-shadow:0 1px 6px #000}
+#av{width:132px;height:132px;border-radius:50%;line-height:132px;font-size:56px;background:linear-gradient(135deg,#7c3aed,#06b6d4);animation:pulse 1.4s infinite}
+#callui.live #av{animation:none}#callui.video.live #av{display:none}
+#cn{font-size:28px;font-weight:700}#cs{opacity:.8}
+#callui div.acts{gap:28px;padding:0 16px 40px}
+#callui .acts button{width:72px;height:72px;border-radius:50%;font-size:28px;padding:0;background:#ffffff26}
+#callui .acts .stop{background:#e11d48}#callui .acts #ans{background:#16a34a;animation:pulse 1.4s infinite}
+#callui:not([hidden])~#st{top:calc(12px + env(safe-area-inset-top));bottom:auto;right:35%}
 </style></head><body>
 <section id="form" hidden><header><b>NearVoice</b></header><div class="body">
 <input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
@@ -47,8 +64,9 @@ audio{max-width:230px;display:block}
 <div id="my"></div><button id="edit">Edit name and photo</button>
 <label>Ringtone (up to 1 MB) <input id="tone" type="file" accept="audio/*"></label><button id="test">Play ringtone</button><button id="deftone">Use default ringtone</button>
 <button id="out" class="stop">Log out</button></div></section>
-<section id="callui" hidden><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><span id="cn"></span>
-<div><button id="ans">Answer</button><button id="mute">Mute</button><button id="end" class="stop">End</button></div></section>
+<section id="callui" hidden><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>
+<div id="who2"><span id="av"></span><span id="cn"></span><span id="cs"></span></div>
+<div class="acts"><button id="mute" aria-label="Mute">🎙️</button><button id="cam" aria-label="Camera">📷</button><button id="ans" aria-label="Answer">📞</button><button id="end" class="stop" aria-label="End">✖</button></div></section>
 <div id="st" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -74,11 +92,14 @@ class Peer extends Ev{
   fail(type){if(this.destroyed)return;this.destroy();this.emit('error',{type,message:type})}
   async online(){
     const me=this.ref('online/'+this.id);
+    try{await this.ref('owners/'+this.id).set(this.uid)}catch{return this.fail('unavailable-id')}
     try{await me.onDisconnect().remove();await me.set({uid:this.uid})}catch{return this.fail('unavailable-id')}
     if(this.destroyed)return;
     if(!this.box){this.box=this.ref('inbox/'+this.id);await this.box.remove()}
     this.box.off();
     this.box.on('child_added',s=>{const m=s.val();s.ref.remove();this.get(m)});
+    this.mail=this.mail||this.ref('msgs/'+this.id);this.mail.off();
+    this.mail.on('child_added',s=>{const m=s.val(),c=new Ev();c.peer=m.from;c.send=()=>{};this.emit('connection',c);c.emit('data',m.data);s.ref.remove()});
     this.open=true;this.emit('open');
   }
   push(to,m){return this.ref('inbox/'+to).push({...m,from:this.id})}
@@ -113,11 +134,13 @@ class Peer extends Ev{
     });
     return c;
   }
+  store(to,data){return this.ref('msgs/'+to).push({from:this.id,data})}
+  release(){this.ref('msgs/'+this.id).remove();this.ref('owners/'+this.id).remove()}
   reconnect(){}
   destroy(){
     if(this.destroyed)return;
     Object.values(this.calls).forEach(c=>c.close());
-    this.destroyed=true;this.info?.off();this.box?.off();
+    this.destroyed=true;this.info?.off();this.box?.off();this.mail?.off();
     if(this.open)this.ref('online/'+this.id).remove();
     this.open=false;
   }
@@ -131,7 +154,7 @@ class Media extends Ev{
   }
   async local(d){
     await this.pc.setLocalDescription(d);
-    await new Promise(r=>{if(this.pc.iceGatheringState==='complete')return r();this.pc.onicegatheringstatechange=()=>this.pc.iceGatheringState==='complete'&&r();setTimeout(r,3000)});
+    await new Promise(r=>{if(this.pc.iceGatheringState==='complete')return r();this.pc.onicegatheringstatechange=()=>this.pc.iceGatheringState==='complete'&&r();setTimeout(r,1200)});
     return this.pc.localDescription.sdp;
   }
   async answer(stream){
@@ -153,7 +176,7 @@ let tm;const say=t=>{$('st').innerHTML='';const s=document.createElement('span')
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{say('Phone storage for this app is full')}};
 let me=load('mycall'),chats=load('nvchat',[]),friends=load('nvfriends',{}),tone=load('nvtone',''),photo=me?.photo||'';
-let dialing,dt,peer,call,media,to='',fresh=false,rec,ring,beep;
+let timer,dialing,dt,peer,call,media,to='',fresh=false,rec,ring,beep;
 const show=v=>['form','home','chat','setui'].forEach(i=>$(i).hidden=i!==v);
 const name=n=>friends[n]||'+'+n;
 const clean=s=>s.replace(/\D/g,'');
@@ -173,7 +196,7 @@ function home(){
   $('allow').hidden=!!window.Native||window.Notification?.permission==='granted';
   to='';show('home');$('hi').textContent=me.name;
   const all=[...new Set([...chats.map(m=>m.n).reverse(),...Object.keys(friends)])];
-  $('list').replaceChildren(...all.map(n=>{const b=document.createElement('button'),s=document.createElement('small'),l=chats.findLast(m=>m.n===n);b.className='item';b.textContent=name(n);s.textContent=l?(l.a?'Voice message':l.x):'+'+n;b.append(s);b.onclick=()=>open_(n);return b}));
+  $('list').replaceChildren(...all.map(n=>{const b=document.createElement('button'),s=document.createElement('small'),l=chats.findLast(m=>m.n===n);b.className='item';b.dataset.i=name(n).replace('+','')[0].toUpperCase();b.textContent=name(n);s.textContent=l?(l.a?'Voice message':l.x):'+'+n;b.append(s);b.onclick=()=>open_(n);return b}));
   if(!all.length)$('list').textContent='Save a friend below to start.';
 }
 function draw(){
@@ -191,6 +214,7 @@ $('back').onclick=$('back2').onclick=()=>history.back();
 $('addf').onclick=()=>{const n=clean($('fp').value),f=$('fn').value.trim();if(!f||!real(n))return say('Enter a name and number with country code');friends[n]=f;keep('nvfriends',friends);$('fn').value=$('fp').value='';home()};
 function deliver(n,msg,done){
   if(!peer?.open)return say('You are offline');
+  if(msg.k!=='end')return peer.store(P+n,msg).then(()=>done?.(),()=>say('Friend has not joined NearVoice yet'));
   const c=peer.connect(P+n,{reliable:true});let ok=false;
   c.on('open',()=>c.send(msg));
   c.on('data',()=>{ok=true;done?.();c.close()});
@@ -213,22 +237,26 @@ function startRing(){
 }
 function stopRing(){ring?.pause();ring=null;beep?.();beep=null;navigator.vibrate?.(0)}
 function reset(){
-  dialing=null;clearTimeout(dt);stopRing();media?.getTracks().forEach(t=>t.stop());media=null;
+  window.Native?.stopRing?.();dialing=null;clearTimeout(dt);clearInterval(timer);timer=null;$('rv').className=$('lv').className='';stopRing();media?.getTracks().forEach(t=>t.stop());media=null;
   const c=call;call=null;c?.close();
-  $('rv').srcObject=$('lv').srcObject=null;$('callui').hidden=true;$('mute').textContent='Mute';
+  $('rv').srcObject=$('lv').srcObject=null;$('callui').hidden=true;$('mute').textContent='🎙️';$('cam').textContent='📷';
 }
 function hang(){if(call)deliver(call.peer.slice(P.length),{k:'end'});reset()}
 const getMedia=async video=>{try{return await navigator.mediaDevices.getUserMedia({audio:true,video})}catch{say('Please allow microphone and camera')}};
-function ui(n,incoming){$('callui').hidden=false;$('cn').textContent=name(n);$('ans').hidden=!incoming;$('mute').hidden=incoming}
+function ui(n,incoming,video){
+  $('callui').hidden=false;$('callui').className=video?'video':'';$('cn').textContent=name(n);$('av').textContent=name(n).replace('+','')[0].toUpperCase();
+  $('cs').textContent=incoming?(video?'Incoming video call':'Incoming voice call'):'Calling…';$('cam').hidden=!video||incoming;$('lv').className=video&&!incoming?'on':'';$('ans').hidden=!incoming;$('mute').hidden=incoming}
 function wire(c){
   call=c;
-  c.on('stream',s=>{if(call===c){dialing=null;clearTimeout(dt);stopRing();$('rv').srcObject=s;say('Connected')}});
+  c.on('stream',s=>{if(call===c){dialing=null;clearTimeout(dt);stopRing();$('rv').srcObject=s;$('callui').classList.add('live');
+    if(c.metadata?.video)$('rv').className='on';
+    if(!timer){let t=0;const f=()=>{$('cs').textContent=Math.floor(t/60)+':'+String(t++%60).padStart(2,'0')};f();timer=setInterval(f,1000)}}});
   c.on('close',()=>{if(call===c&&!dialing){reset();say('Call ended')}});
 }
 async function dial(video){
   if(call||!peer?.open)return say(call?'Already in a call':'You are offline');
   const n=to,s=await getMedia(video);if(!s)return;
-  media=s;$('lv').srcObject=video?s:null;ui(n);say('Calling...');
+  media=s;$('lv').srcObject=video?s:null;ui(n,false,video);
   dialing={n,video};api({op:'ring',to:n,from:me.num,name:me.name,video}).catch(()=>{});
   attempt();dt=setTimeout(()=>{hang();say('No answer')},50000);
 }
@@ -240,17 +268,18 @@ $('voc').onclick=()=>dial(false);$('vid').onclick=()=>dial(true);
 $('ans').onclick=async()=>{
   const c=call,v=!!c.metadata?.video,s=await getMedia(v);
   if(!s)return;if(call!==c)return s.getTracks().forEach(t=>t.stop());
-  stopRing();media=s;$('lv').srcObject=v?s:null;$('ans').hidden=true;$('mute').hidden=false;c.answer(s);
+  stopRing();window.Native?.stopRing?.();media=s;$('lv').srcObject=v?s:null;$('ans').hidden=true;$('mute').hidden=false;$('cs').textContent='Connecting…';if(v){$('cam').hidden=false;$('lv').className='on'}c.answer(s);
 };
 $('end').onclick=hang;
-$('mute').onclick=()=>{const t=media?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute':'Unmute'}};
+$('mute').onclick=()=>{const t=media?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$('mute').textContent=t.enabled?'🎙️':'🔇'}};
+$('cam').onclick=()=>{const t=media?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;$('cam').textContent=t.enabled?'📷':'🚫'}};
 function start(){
   home();if(peer)return;
   const p=peer=new Peer(P+me.num);
   p.on('open',()=>{if(fresh){fresh=false;keep('mycall',me)}subscribe();say('Online')});
   p.on('disconnected',()=>setTimeout(()=>p.destroyed||p.reconnect(),3000));
   p.on('error',e=>{
-    if(e.type==='peer-unavailable'){if(dialing&&e.message.includes(P+dialing.n)){say('Waiting for friend to open the app...');setTimeout(attempt,4000)}else say('Friend is not online')}
+    if(e.type==='peer-unavailable'){if(dialing&&e.message.includes(P+dialing.n)){say('Waiting for friend to open the app...');setTimeout(attempt,1000)}else say('Friend is not online')}
     else if(e.type==='unavailable-id'){
       if(fresh){signup();say('This number is already logged in on another phone')}
       else{peer=null;say('This number is open somewhere else. Trying again...');setTimeout(()=>me&&!peer&&start(),10000)}
@@ -260,7 +289,7 @@ function start(){
   });
   p.on('call',c=>{
     if(call)return c.close();
-    wire(c);ui(c.peer.slice(P.length),true);say(c.metadata?.video?'Incoming video call':'Incoming voice call');startRing();if(window.Native?.takeAnswer())$('ans').click();
+    wire(c);ui(c.peer.slice(P.length),true,c.metadata?.video);startRing();if(window.Native?.takeAnswer())$('ans').click();
   });
   p.on('connection',c=>c.on('data',m=>{
     const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
@@ -283,12 +312,15 @@ $('pic').onchange=async e=>{try{const b=await createImageBitmap(e.target.files[0
 $('tone').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>1e6)return say('Choose a file under 1 MB');const r=new FileReader();r.onload=()=>{if(keep('nvtone',r.result)){tone=r.result;say('Ringtone saved')}};r.readAsDataURL(f)};
 $('test').onclick=()=>{startRing();setTimeout(()=>call||stopRing(),4000)};
 $('deftone').onclick=()=>{tone='';localStorage.removeItem('nvtone');say('Default ringtone')};
-$('out').onclick=()=>{if(!confirm('Log out? Messages and friends on this phone will be deleted.'))return;api({op:'unsub',num:me.num}).catch(()=>{});signup();['mycall','nvchat','nvfriends','nvtone'].forEach(k=>localStorage.removeItem(k));chats=[];friends={};tone=photo='';$('nm').value=$('ph').value=''};
+$('out').onclick=()=>{if(!confirm('Log out? Messages and friends on this phone will be deleted.'))return;api({op:'unsub',num:me.num}).catch(()=>{});peer?.release();signup();['mycall','nvchat','nvfriends','nvtone'].forEach(k=>localStorage.removeItem(k));chats=[];friends={};tone=photo='';$('nm').value=$('ph').value=''};
 $('save').onclick=()=>{
   const nm=$('nm').value.trim(),num=me&&real(me.num)?me.num:clean($('ph').value);
   if(!nm||!real(num))return say('Enter your name and a valid mobile number with country code');
   fresh=!peer;me={name:nm,num,photo};if(!fresh)keep('mycall',me);else say('Connecting...');start();
 };
 if(me&&real(me.num))start();else{me=null;show('form')}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(window.Native){
+  navigator.serviceWorker?.getRegistrations().then(a=>a.forEach(r=>r.unregister()));
+  document.head.insertAdjacentHTML('beforeend','<style>#home,#chat,#callui{padding-bottom:env(safe-area-inset-bottom)}#st{bottom:80px}</style>');
+}else if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
