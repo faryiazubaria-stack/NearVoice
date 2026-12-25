@@ -160,6 +160,7 @@ const clean=s=>s.replace(/\D/g,'');
 const real=n=>{const p=window.libphonenumber?.parsePhoneNumberFromString('+'+n);return !!p&&p.isValid()&&['MOBILE','FIXED_LINE_OR_MOBILE'].includes(p.getType())&&p.number==='+'+n};
 const api=b=>fetch('/api/push',{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw 0;return r});
 async function subscribe(){
+  if(window.Native){const t=Native.token();if(me&&t)api({op:'fcm',num:me.num,token:t}).catch(()=>{});return}
   if(!me||window.Notification?.permission!=='granted')return;
   try{
     const {key}=await (await fetch('/api/push')).json(),reg=await navigator.serviceWorker.ready;
@@ -169,7 +170,7 @@ async function subscribe(){
 }
 $('allow').onclick=async()=>{if(await window.Notification?.requestPermission()==='granted'){await subscribe();$('allow').hidden=true}else say('Allow notifications in app settings')};
 function home(){
-  $('allow').hidden=window.Notification?.permission==='granted';
+  $('allow').hidden=!!window.Native||window.Notification?.permission==='granted';
   to='';show('home');$('hi').textContent=me.name;
   const all=[...new Set([...chats.map(m=>m.n).reverse(),...Object.keys(friends)])];
   $('list').replaceChildren(...all.map(n=>{const b=document.createElement('button'),s=document.createElement('small'),l=chats.findLast(m=>m.n===n);b.className='item';b.textContent=name(n);s.textContent=l?(l.a?'Voice message':l.x):'+'+n;b.append(s);b.onclick=()=>open_(n);return b}));
@@ -259,7 +260,7 @@ function start(){
   });
   p.on('call',c=>{
     if(call)return c.close();
-    wire(c);ui(c.peer.slice(P.length),true);say(c.metadata?.video?'Incoming video call':'Incoming voice call');startRing();
+    wire(c);ui(c.peer.slice(P.length),true);say(c.metadata?.video?'Incoming video call':'Incoming voice call');startRing();if(window.Native?.takeAnswer())$('ans').click();
   });
   p.on('connection',c=>c.on('data',m=>{
     const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
