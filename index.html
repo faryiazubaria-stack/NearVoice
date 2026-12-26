@@ -44,12 +44,16 @@ button{transition:transform .12s}
 #lv{object-fit:cover;aspect-ratio:3/4}
 #who2{position:relative;margin-top:calc(70px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:14px;text-shadow:0 1px 6px #000}
 #av{width:132px;height:132px;border-radius:50%;line-height:132px;font-size:56px;background:linear-gradient(135deg,#7c3aed,#06b6d4);animation:pulse 1.4s infinite}
-#callui.live #av{animation:none}#callui.video.live #av{display:none}
+#callui.live #av{animation:none}
 #cn{font-size:28px;font-weight:700}#cs{opacity:.8}
 #callui div.acts{gap:28px;padding:0 16px 40px}
 #callui .acts button{width:72px;height:72px;border-radius:50%;font-size:28px;padding:0;background:#ffffff26}
 #callui .acts .stop{background:#e11d48}#callui .acts #ans{background:#16a34a;animation:pulse 1.4s infinite}
 #callui:not([hidden])~#st{top:calc(12px + env(safe-area-inset-top));bottom:auto;right:35%}
+#dps{display:flex;gap:30px;justify-content:center}figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+#av,#av2{display:block;width:120px;height:120px;border-radius:50%;line-height:120px;font-size:50px;background:linear-gradient(135deg,#7c3aed,#06b6d4) center/cover}
+#av2{background-image:linear-gradient(135deg,#f59e0b,#e11d48)}
+#callui.video.live #dps{display:none}#cn{display:none}
 </style></head><body>
 <section id="form" hidden><header><b>NearVoice</b></header><div class="body">
 <input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
@@ -65,7 +69,7 @@ button{transition:transform .12s}
 <label>Ringtone (up to 1 MB) <input id="tone" type="file" accept="audio/*"></label><button id="test">Play ringtone</button><button id="deftone">Use default ringtone</button>
 <button id="out" class="stop">Log out</button></div></section>
 <section id="callui" hidden><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>
-<div id="who2"><span id="av"></span><span id="cn"></span><span id="cs"></span></div>
+<div id="who2"><div id="dps"><figure><span id="av"></span><figcaption id="fc"></figcaption></figure><figure><span id="av2"></span><figcaption>You</figcaption></figure></div><span id="cn"></span><span id="cs"></span></div>
 <div class="acts"><button id="mute" aria-label="Mute">🎙️</button><button id="cam" aria-label="Camera">📷</button><button id="ans" aria-label="Answer">📞</button><button id="end" class="stop" aria-label="End">✖</button></div></section>
 <div id="st" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
@@ -113,7 +117,7 @@ class Peer extends Ev{
       this.emit('connection',c);c.emit('data',m.data);
     }else if(m.type==='ack')this.conns[m.cid]?.emit('data','ok');
     else if(m.type==='offer'){const c=new Media(this,m.from,m.sid,m.meta);c.offer=m.sdp;c.sent=true;this.emit('call',c)}
-    else if(m.type==='answer')this.calls[m.sid]?.pc.setRemoteDescription({type:'answer',sdp:m.sdp});
+    else if(m.type==='answer'){const c=this.calls[m.sid];c?.pc.setRemoteDescription({type:'answer',sdp:m.sdp});c?.emit('photo',m.photo)}
     else if(m.type==='bye')this.calls[m.sid]?.close(true);
   }
   connect(to){
@@ -161,7 +165,7 @@ class Media extends Ev{
     await this.pc.setRemoteDescription({type:'offer',sdp:this.offer});
     stream.getTracks().forEach(t=>this.pc.addTrack(t,stream));
     const sdp=await this.local(await this.pc.createAnswer());
-    if(!this.closed)this.p.push(this.peer,{type:'answer',sid:this.sid,sdp});
+    if(!this.closed)this.p.push(this.peer,{type:'answer',sid:this.sid,sdp,photo:me?.photo||''});
   }
   close(remote){
     if(this.closed)return;this.closed=true;delete this.p.calls[this.sid];
@@ -243,8 +247,10 @@ function reset(){
 }
 function hang(){if(call)deliver(call.peer.slice(P.length),{k:'end'});reset()}
 const getMedia=async video=>{try{return await navigator.mediaDevices.getUserMedia({audio:true,video})}catch{say('Please allow microphone and camera')}};
+const face=(el,p,label)=>{const ok=String(p||'').startsWith('data:image/');el.style.backgroundImage=ok?`url("${p.replace(/["\\]/g,'')}")`:'';el.textContent=ok?'':label.replace('+','')[0].toUpperCase()};
+const saveDp=(n,p)=>{if(!String(p||'').startsWith('data:image/'))return;const d=load('nvdp',{});d[n]=p;keep('nvdp',d);if(call?.peer===P+n)face($('av'),p,name(n))};
 function ui(n,incoming,video){
-  $('callui').hidden=false;$('callui').className=video?'video':'';$('cn').textContent=name(n);$('av').textContent=name(n).replace('+','')[0].toUpperCase();
+  $('callui').hidden=false;$('callui').className=video?'video':'';$('cn').textContent=name(n);face($('av'),load('nvdp',{})[n],name(n));face($('av2'),me.photo,me.name);$('fc').textContent=name(n);
   $('cs').textContent=incoming?(video?'Incoming video call':'Incoming voice call'):'Calling…';$('cam').hidden=!video||incoming;$('lv').className=video&&!incoming?'on':'';$('ans').hidden=!incoming;$('mute').hidden=incoming}
 function wire(c){
   call=c;
@@ -262,7 +268,8 @@ async function dial(video){
 }
 function attempt(){
   if(!dialing)return;const old=call;call=null;old?.close();
-  wire(peer.call(P+dialing.n,media,{metadata:{video:dialing.video}}));
+  wire(peer.call(P+dialing.n,media,{metadata:{video:dialing.video,photo:me.photo}}));
+  call.on('photo',p=>saveDp(call?.peer.slice(P.length),p));
 }
 $('voc').onclick=()=>dial(false);$('vid').onclick=()=>dial(true);
 $('ans').onclick=async()=>{
@@ -289,7 +296,7 @@ function start(){
   });
   p.on('call',c=>{
     if(call)return c.close();
-    wire(c);ui(c.peer.slice(P.length),true,c.metadata?.video);startRing();if(window.Native?.takeAnswer())$('ans').click();
+    wire(c);ui(c.peer.slice(P.length),true,c.metadata?.video);saveDp(c.peer.slice(P.length),c.metadata?.photo);startRing();if(window.Native?.takeAnswer())$('ans').click();
   });
   p.on('connection',c=>c.on('data',m=>{
     const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
