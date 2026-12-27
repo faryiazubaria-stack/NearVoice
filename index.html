@@ -246,13 +246,21 @@ function home(){
   $('list').replaceChildren(...all.map(n=>{const b=document.createElement('button'),s=document.createElement('small'),l=chats.findLast(m=>m.n===n);b.className='item';b.dataset.i=name(n).replace('+','')[0].toUpperCase();b.textContent=name(n);s.textContent=l?(l.a?'Voice message':l.x):'+'+n;b.append(s);b.onclick=()=>open_(n);return b}));
   if(!all.length)$('list').textContent='Save a friend below to start.';
 }
+function drop(match){chats=chats.filter(q=>!match(q));keep('nvchat',chats);if(!$('chat').hidden)draw();else if(!$('home').hidden)home()}
+function removeAll(m){
+  if(!confirm('Delete this message for everyone?'))return;
+  if(!peer?.open)return say('You are offline');
+  deliver(m.n,{k:'del',id:m.id},()=>{drop(q=>q===m||(q.mine&&q.id===m.id));say('Deleted for everyone')});
+}
 function draw(){
-  $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{const p=document.createElement('p');if(m.a){const a=document.createElement('audio');a.controls=true;a.src=m.x;p.append(a)}else p.textContent=m.x;if(m.mine)p.className='me';return p}));
+  $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{const p=document.createElement('p');if(m.a){const a=document.createElement('audio');a.controls=true;a.src=m.x;p.append(a)}else p.textContent=m.x;if(m.mine){p.className='me';if(m.id){
+    if(m.a){const d=document.createElement('button');d.textContent='Delete for everyone';d.onclick=()=>removeAll(m);p.append(d)}else p.onclick=()=>removeAll(m)
+  }}return p}));
   $('log').scrollTop=1e7;
 }
 function open_(n){to=n;history.pushState(1,'');show('chat');$('who').textContent=name(n);draw()}
-function add(n,x,mine,a){
-  chats=[...chats,{n,x,mine,a}].slice(-150);
+function add(n,x,mine,a,id){
+  chats=[...chats,{n,x,mine,a,id}].slice(-150);
   while(chats.length>1){try{localStorage.setItem('nvchat',JSON.stringify(chats));break}catch{chats.shift()}}
   if(to===n)draw();else if(!$('home').hidden)home();
 }
@@ -267,13 +275,13 @@ function deliver(n,msg,done){
   c.on('data',()=>{ok=true;done?.();c.close()});
   setTimeout(()=>{if(!ok&&done){say('Not sent. Friend may be offline');c.close()}},20000);
 }
-$('send').onclick=()=>{const x=$('txt').value.trim(),n=to;if(x)deliver(n,{k:'t',x},()=>{add(n,x,true);$('txt').value=''})};
+$('send').onclick=()=>{const x=$('txt').value.trim(),n=to;if(x){const id=rid();deliver(n,{k:'t',x,id},()=>{add(n,x,true,0,id);$('txt').value=''})}};
 $('rec').onclick=async()=>{
   if(rec)return rec.stop();
   const n=to;let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return say('Please allow the microphone')}
   const parts=[],r=rec=new MediaRecorder(s,{audioBitsPerSecond:24000}),t=setTimeout(()=>r.state==='recording'&&r.stop(),60000);
   r.ondataavailable=e=>parts.push(e.data);
-  r.onstop=()=>{clearTimeout(t);rec=null;$('rec').innerHTML=IC.mic;s.getTracks().forEach(t=>t.stop());const f=new FileReader();f.onload=()=>deliver(n,{k:'a',x:f.result},()=>{add(n,f.result,true,1);say('Sent')});f.readAsDataURL(new Blob(parts,{type:r.mimeType}))};
+  r.onstop=()=>{clearTimeout(t);rec=null;$('rec').innerHTML=IC.mic;s.getTracks().forEach(t=>t.stop());const f=new FileReader();f.onload=()=>{const id=rid();deliver(n,{k:'a',x:f.result,id},()=>{add(n,f.result,true,1,id);say('Sent')})};f.readAsDataURL(new Blob(parts,{type:r.mimeType}))};
   r.start();$('rec').innerHTML=IC.stop;say('Recording. Tap again to send');
 };
 function startRing(){
@@ -344,7 +352,8 @@ function start(){
   p.on('connection',c=>c.on('data',m=>{
     const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
     if(m?.k==='end'){if(call?.peer===c.peer){reset();say('Call ended')}return}
-    if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1)}else add(n,x.slice(0,1000),false);
+    if(m?.k==='del'){drop(q=>q.n===n&&!q.mine&&q.id===m.id);c.send('ok');return}
+    if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1,m.id)}else add(n,x.slice(0,1000),false,0,m?.id);
     c.send('ok');popup(n,m?.k==='a'?'Voice message':x.slice(0,80));
   }));
 }
