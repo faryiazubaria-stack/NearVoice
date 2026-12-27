@@ -95,6 +95,8 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding
 #slist{display:flex;flex-direction:column;gap:8px}#kp{margin:8px 12px}
 #view{position:fixed;inset:0;z-index:40;background:#000e;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;text-align:center;font-size:22px}
 #view img{max-width:100%;max-height:75%;border-radius:16px}
+#att{background:var(--card);color:var(--fg);display:grid;place-items:center}
+.media{display:block;max-width:230px;max-height:300px;border-radius:12px;min-width:120px}
 </style></head><body>
 <section id="form" hidden><header><b>NearVoice</b></header><div class="body">
 <input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
@@ -107,7 +109,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding
 <div class="bar"><input id="fn" placeholder="Friend name" maxlength="30"><input id="fp" inputmode="numeric" placeholder="923001234567"><button id="addf">Save</button></div></section>
 <section id="chat" hidden><header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b><span id="who"></span><small id="sub"></small></b><button id="vid" aria-label="Video call"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></button><button id="voc" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button></header>
 <div class="body" id="log"></div><button id="rq" hidden></button>
-<div class="bar"><input id="txt" placeholder="Message"><button id="rec" aria-label="Record voice message"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="m4 12 16-8-6 16-3-6z"/></svg></button></div></section>
+<div class="bar"><input id="txt" placeholder="Message"><button id="att" aria-label="Send photo or video"><svg viewBox="0 0 24 24"><path d="m20 11-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg></button><input id="file" type="file" hidden><button id="rec" aria-label="Record voice message"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="m4 12 16-8-6 16-3-6z"/></svg></button></div></section>
 <section id="setui" hidden><header><button id="back2" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b>Settings</b></header><div class="body">
 <div id="my"></div><button id="edit">Edit name and photo</button>
 <label>Ringtone (up to 1 MB) <input id="tone" type="file" accept="audio/*"></label><button id="test">Play ringtone</button><button id="deftone">Use default ringtone</button>
@@ -267,7 +269,7 @@ function home(){
   $('list').replaceChildren(...all.map(n=>{const b=document.createElement('button'),s=document.createElement('small'),l=chats.findLast(m=>m.n===n);b.className='item';b.dataset.i=name(n).replace('+','')[0].toUpperCase();b.textContent=name(n);s.textContent=l?(l.a?'Voice message':l.x):'+'+n;b.append(s);b.onclick=()=>open_(n);return b}));
   if(!all.length)$('list').textContent='Save a friend below to start.';
 }
-function drop(match){chats=chats.filter(q=>!match(q));keep('nvchat',chats);if(!$('chat').hidden)draw();else if(!$('home').hidden)home()}
+function drop(match){chats.filter(q=>q.mt&&match(q)).forEach(q=>mdb('delete',q.id).catch(()=>{}));chats=chats.filter(q=>!match(q));keep('nvchat',chats);if(!$('chat').hidden)draw();else if(!$('home').hidden)home()}
 function removeAll(m){
   if(!confirm('Delete this message for everyone?'))return;
   if(!peer?.open)return say('You are offline');
@@ -286,7 +288,11 @@ function draw(){
   $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{
     const p=document.createElement('p'),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;p.append(e);return e};
     if(m.q)el('small','quote').textContent=m.q;
-    if(m.a){const au=el('audio');au.controls=true;au.src=m.x;const o=el('button','opt');o.textContent='Options';o.onclick=()=>sheet(m)}
+    if(m.mt){const v=el(m.mt==='image'?'img':'video','media');v.alt=m.x;if(m.mt==='video'){v.controls=true;v.preload='metadata'}
+      else v.onclick=()=>{$('vi').hidden=false;$('vi').src=v.src;$('vt').textContent='';$('view').hidden=false};
+      mdb('get',m.id).then(d=>{if(d)v.src=d;else v.replaceWith('Media not available')});
+      const o=el('button','opt');o.textContent='Options';o.onclick=()=>sheet(m)}
+    else if(m.a){const au=el('audio');au.controls=true;au.src=m.x;const o=el('button','opt');o.textContent='Options';o.onclick=()=>sheet(m)}
     else{p.append(m.x);p.onclick=()=>sheet(m)}
     if(m.mine){p.className='me';el('span','tick'+(m.s===3?' read':'')).textContent=m.s>=2?'✓✓':'✓'}
     return p}));
@@ -303,8 +309,8 @@ function watch(n){
   unwatch=()=>r.off('value',f);
 }
 function open_(n){to=n;history.pushState(1,'');show('chat');$('who').textContent=name(n);setReply('');sub2('');watch(n);draw();readAll(n)}
-function add(n,x,mine,a,id,q){
-  chats=[...chats,{n,x,mine,a,id,q,s:mine?1:0}].slice(-150);
+function add(n,x,mine,a,id,q,mt){
+  chats=[...chats,{n,x,mine,a,id,q,mt,s:mine?1:0}].slice(-150);
   while(chats.length>1){try{localStorage.setItem('nvchat',JSON.stringify(chats));break}catch{chats.shift()}}
   if(to===n)draw();else if(!$('home').hidden)home();
 }
@@ -411,6 +417,26 @@ $('spic').onchange=async e=>{try{
   await post({img:c.toDataURL('image/jpeg',.7),x:$('stx').value.trim()});e.target.value=''}catch{say('Could not read that photo')}};
 $('view').onclick=()=>$('view').hidden=true;
 $('kp').onclick=()=>tab('pad');
+let dbp;
+function mdb(op,key,val){
+  dbp=dbp||new Promise((ok,no)=>{const r=indexedDB.open('nvmedia',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=no});
+  return dbp.then(d=>new Promise((ok,no)=>{const t=d.transaction('m',op==='get'?'readonly':'readwrite'),st=t.objectStore('m'),r=op==='put'?st.put(val,key):st[op](key);t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=no}));
+}
+const dataUrl=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+$('att').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0],n=to;e.target.value='';if(!f||!n)return;
+  const mt=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':'';
+  if(!mt)return say('Only photos and videos for now');
+  if(mt==='video'&&f.size>3e6)return say('Video must be under 3 MB');
+  try{
+    let x;
+    if(mt==='image'){const b=await createImageBitmap(f),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);x=c.toDataURL('image/jpeg',.75)}
+    else x=await dataUrl(f);
+    const id=rid(),q=reply;say('Sending…');
+    deliver(n,{k:'m',x,id,q},async()=>{try{await mdb('put',id,x);add(n,mt==='image'?'Photo':'Video',true,0,id,q,mt);setReply('');say('Sent')}catch{say('Sent, but could not save a copy')}});
+  }catch{say('Could not read that file')}
+};
 function start(){
   home();if(peer)return;
   const p=peer=new Peer(P+me.num);
@@ -436,6 +462,11 @@ function start(){
     if(m?.k==='typ'){if(to===n)typing();return}
     if(m?.k==='rc'){const g=chats.find(q=>q.mine&&q.n===n&&q.id===m.id);if(g&&m.s>g.s){g.s=m.s;keep('nvchat',chats);if(to===n)draw()}return}
     const quote=String(m?.q||'').slice(0,80);
+    if(m?.k==='m'){
+      const mt=x.startsWith('data:image/')?'image':x.startsWith('data:video/')?'video':'';if(!mt||!m.id)return;
+      mdb('put',m.id,x).then(()=>{add(n,mt==='image'?'Photo':'Video',false,0,m.id,quote,mt);
+        if(to===n&&!$('chat').hidden&&!document.hidden)readAll(n);else receipt(n,m.id,2);popup(n,mt==='image'?'Photo':'Video')}).catch(()=>say('Could not save media'));
+      c.send('ok');return}
     if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1,m.id,quote)}else add(n,x.slice(0,1000),false,0,m?.id,quote);
     if(m?.id){if(to===n&&!$('chat').hidden&&!document.hidden)readAll(n);else receipt(n,m.id,2)}
     c.send('ok');popup(n,m?.k==='a'?'Voice message':x.slice(0,80));
@@ -455,7 +486,7 @@ $('pic').onchange=async e=>{try{const b=await createImageBitmap(e.target.files[0
 $('tone').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>1e6)return say('Choose a file under 1 MB');const r=new FileReader();r.onload=()=>{if(keep('nvtone',r.result)){tone=r.result;say('Ringtone saved')}};r.readAsDataURL(f)};
 $('test').onclick=()=>{startRing();setTimeout(()=>call||stopRing(),4000)};
 $('deftone').onclick=()=>{tone='';localStorage.removeItem('nvtone');say('Default ringtone')};
-$('out').onclick=()=>{if(!confirm('Log out? Messages and friends on this phone will be deleted.'))return;api({op:'unsub',num:me.num}).catch(()=>{});peer?.release();signup();['mycall','nvlog','nvchat','nvfriends','nvtone'].forEach(k=>localStorage.removeItem(k));chats=[];friends={};tone=photo='';$('nm').value=$('ph').value=''};
+$('out').onclick=()=>{if(!confirm('Log out? Messages and friends on this phone will be deleted.'))return;api({op:'unsub',num:me.num}).catch(()=>{});peer?.release();signup();['mycall','nvlog','nvchat','nvfriends','nvtone'].forEach(k=>localStorage.removeItem(k));indexedDB.deleteDatabase('nvmedia');dbp=null;chats=[];friends={};tone=photo='';$('nm').value=$('ph').value=''};
 $('save').onclick=()=>{
   const nm=$('nm').value.trim(),num=me&&real(me.num)?me.num:clean($('ph').value);
   if(!nm||!real(num))return say('Enter your name and a valid mobile number with country code');
