@@ -134,14 +134,21 @@ class Peer extends Ev{
     try{await this.ref('owners/'+this.id).set(this.uid)}catch{return this.fail('unavailable-id')}
     try{await me.onDisconnect().remove();await me.set({uid:this.uid})}catch{return this.fail('unavailable-id')}
     if(this.destroyed)return;
-    if(!this.box){this.box=this.ref('inbox/'+this.id);await this.box.remove()}
+    if(!this.box){
+      this.box=this.ref('inbox/'+this.id);
+      const now=Date.now()+((await this.ref('.info/serverTimeOffset').once('value')).val()||0),old=[];
+      (await this.box.get()).forEach(q=>{old.push(q)});
+      for(const q of old){const m=q.val();if(!(['offer','bye'].includes(m.type)&&now-m.t<50000))await q.ref.remove()}
+    }
+    me.off();me.on('value',q=>{if(!q.exists()&&this.open&&!this.destroyed){this.open=false;this.online()}});
+    this.me=me;
     this.box.off();
     this.box.on('child_added',s=>{const m=s.val();s.ref.remove();this.get(m)});
     this.mail=this.mail||this.ref('msgs/'+this.id);this.mail.off();
     this.mail.on('child_added',s=>{const m=s.val(),c=new Ev();c.peer=m.from;c.send=()=>{};this.emit('connection',c);c.emit('data',m.data);s.ref.remove()});
     this.open=true;this.emit('open');
   }
-  push(to,m){return this.ref('inbox/'+to).push({...m,from:this.id})}
+  push(to,m){return this.ref('inbox/'+to).push({...m,from:this.id,t:firebase.database.ServerValue.TIMESTAMP})}
   async isOn(to){
     if((await this.ref('online/'+to).get()).exists())return true;
     this.emit('error',{type:'peer-unavailable',message:'Could not connect to peer '+to});return false;
@@ -179,7 +186,7 @@ class Peer extends Ev{
   destroy(){
     if(this.destroyed)return;
     Object.values(this.calls).forEach(c=>c.close());
-    this.destroyed=true;this.info?.off();this.box?.off();this.mail?.off();
+    this.destroyed=true;this.info?.off();this.me?.off();this.box?.off();this.mail?.off();
     if(this.open)this.ref('online/'+this.id).remove();
     this.open=false;
   }
