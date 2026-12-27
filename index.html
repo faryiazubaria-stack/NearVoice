@@ -91,14 +91,19 @@ nav button{flex:1;background:none;color:var(--fg);opacity:.55}nav .sel{opacity:1
 .opt{display:block;background:none;padding:4px;font-size:12px}#rq{margin:0 8px;text-align:left;background:var(--card);color:var(--fg)}
 #sheet{position:fixed;left:8px;right:8px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:24px;background:var(--card);box-shadow:0 -8px 30px #0008}
 #flip{position:absolute;z-index:3;left:12px;top:calc(56px + env(safe-area-inset-top))}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:11px}
+#slist{display:flex;flex-direction:column;gap:8px}#kp{margin:8px 12px}
+#view{position:fixed;inset:0;z-index:40;background:#000e;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;text-align:center;font-size:22px}
+#view img{max-width:100%;max-height:75%;border-radius:16px}
 </style></head><body>
 <section id="form" hidden><header><b>NearVoice</b></header><div class="body">
 <input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
 <label>Photo (optional) <input id="pic" type="file" accept="image/*"></label><button id="save">Save</button></div></section>
-<section id="home" hidden><header><b id="hi"></b><button id="set">Settings</button></header>
+<section id="home" hidden><header><b id="hi"></b><button id="set" hidden>Settings</button></header>
 <button id="allow" style="margin:8px">Allow call notifications</button><div class="body" id="list"></div><div class="body" id="recents" hidden></div>
+<button id="kp" hidden>Open keypad</button><div class="body" id="stat" hidden><input id="stx" placeholder="What’s on your mind?" maxlength="200"><button id="spost">Post text status</button><label>Photo status <input id="spic" type="file" accept="image/*"></label><div id="slist"></div></div>
 <div class="body" id="pad" hidden><input id="dn" inputmode="none" readonly aria-label="Number"><div id="keys"></div><div class="row"><button id="dcall" aria-label="Call"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button><button id="ddel" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button></div></div>
-<nav><button data-t="list" class="sel">Chats</button><button data-t="recents">Recents</button><button data-t="pad">Keypad</button></nav>
+<nav><button data-t="list" class="sel"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chats</span></button><button data-t="recents"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>Calls</span></button><button data-t="stat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="10 3"/><circle cx="12" cy="12" r="3"/></svg><span>Status</span></button><button data-t="cfg"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg><span>Settings</span></button></nav>
 <div class="bar"><input id="fn" placeholder="Friend name" maxlength="30"><input id="fp" inputmode="numeric" placeholder="923001234567"><button id="addf">Save</button></div></section>
 <section id="chat" hidden><header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b><span id="who"></span><small id="sub"></small></b><button id="vid" aria-label="Video call"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></button><button id="voc" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button></header>
 <div class="body" id="log"></div><button id="rq" hidden></button>
@@ -112,7 +117,7 @@ nav button{flex:1;background:none;color:var(--fg);opacity:.55}nav .sel{opacity:1
 <button id="flip" hidden>Flip camera</button><div id="who2"><div id="dps"><figure><span id="av"></span><figcaption id="fc"></figcaption></figure><figure><span id="av2"></span><figcaption>You</figcaption></figure></div><span id="cn"></span><span id="cs"></span></div>
 <div class="acts"><button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="cam" aria-label="Camera"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></button><button id="loud" aria-label="Loud" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button><button id="hold" aria-label="Hold"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button><button id="ans" aria-label="Answer"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button><button id="end" class="stop" aria-label="End"><svg viewBox="0 0 24 24"><path d="M3 15c5-5 13-5 18 0l-2.5 3-3.5-2v-3a10 10 0 0 0-6 0v3l-3.5 2z"/></svg></button></div></section>
 <button id="pop" hidden></button>
-<div id="sheet" hidden></div>
+<div id="sheet" hidden></div><div id="view" hidden><img id="vi" alt="Status photo"><p id="vt"></p></div>
 <div id="st" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -381,6 +386,31 @@ $('flip').onclick=async()=>{
     media.removeTrack(old);media.addTrack(t);$('lv').srcObject=media;
   }catch{say('Could not switch camera')}
 };
+const stRef=n=>firebase.database().ref('status/'+P+n);
+function tab(t){
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('sel',x.dataset.t===(t==='pad'?'recents':t)));
+  ['list','recents','pad','stat'].forEach(i=>$(i).hidden=i!==t);
+  $('addf').parentElement.hidden=t!=='list';$('kp').hidden=t!=='recents';
+  if(t==='recents')recents();if(t==='stat')statuses();
+}
+async function statuses(){
+  const rows=await Promise.all([me.num,...Object.keys(friends)].map(async n=>{try{const v=(await stRef(n).once('value')).val();return v&&Date.now()-v.t<864e5?[n,v]:null}catch{return null}}));
+  $('slist').replaceChildren(...rows.filter(Boolean).map(([n,v])=>{
+    const b=document.createElement('button'),m=document.createElement('small'),nm=n===me.num?'My status':name(n);b.className='item';b.dataset.i=nm[0].toUpperCase();b.textContent=nm;
+    m.textContent=new Date(v.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});b.append(m);
+    b.onclick=()=>{const img=String(v.img||'').startsWith('data:image/');$('vi').hidden=!img;if(img)$('vi').src=v.img;$('vt').textContent=v.x||'';$('view').hidden=false};
+    return b}));
+  if(!$('slist').children.length)$('slist').textContent='No status in the last 24 hours.';
+}
+async function post(data){
+  try{await stRef(me.num).set({...data,t:firebase.database.ServerValue.TIMESTAMP});say('Status posted');$('stx').value='';statuses()}catch{say('Could not post status')}
+}
+$('spost').onclick=()=>{const x=$('stx').value.trim();if(x)post({x})};
+$('spic').onchange=async e=>{try{
+  const b=await createImageBitmap(e.target.files[0]),k=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+  await post({img:c.toDataURL('image/jpeg',.7),x:$('stx').value.trim()});e.target.value=''}catch{say('Could not read that photo')}};
+$('view').onclick=()=>$('view').hidden=true;
+$('kp').onclick=()=>tab('pad');
 function start(){
   home();if(peer)return;
   const p=peer=new Peer(P+me.num);
@@ -455,6 +485,7 @@ setInterval(async()=>{
   $('dps').style.setProperty('--l',Math.min(12,l*60)+'px');
   const q=rtt<.15?4:rtt<.3?3:rtt<.6?2:1;[...$('sig').children].forEach((p,i)=>p.classList.toggle('on',i<q));
 },300);
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>b.dataset.t==='cfg'?$('set').click():tab(b.dataset.t));
 if(me&&real(me.num))start();else{me=null;show('form')}
 if(window.Native){
   navigator.serviceWorker?.getRegistrations().then(a=>a.forEach(r=>r.unregister()));
