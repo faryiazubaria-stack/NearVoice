@@ -97,6 +97,8 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding
 #view img{max-width:100%;max-height:75%;border-radius:16px}
 #att{background:var(--card);color:var(--fg);display:grid;place-items:center}
 .media{display:block;max-width:230px;max-height:300px;border-radius:12px;min-width:120px}
+#wait{position:fixed;left:10px;right:10px;top:calc(60px + env(safe-area-inset-top));z-index:35;display:flex;gap:8px;align-items:center;padding:12px;border-radius:20px;background:var(--card);box-shadow:0 8px 30px #0009}
+#wn{flex:1;min-width:0}#wait button{padding:10px;font-size:13px}
 </style></head><body>
 <section id="form" hidden><header><b>NearVoice</b></header><div class="body">
 <input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
@@ -119,7 +121,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding
 <button id="flip" hidden>Flip camera</button><div id="who2"><div id="dps"><figure><span id="av"></span><figcaption id="fc"></figcaption></figure><figure><span id="av2"></span><figcaption>You</figcaption></figure></div><span id="cn"></span><span id="cs"></span></div>
 <div class="acts"><button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="cam" aria-label="Camera"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></button><button id="loud" aria-label="Loud" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button><button id="hold" aria-label="Hold"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button><button id="ans" aria-label="Answer"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button><button id="end" class="stop" aria-label="End"><svg viewBox="0 0 24 24"><path d="M3 15c5-5 13-5 18 0l-2.5 3-3.5-2v-3a10 10 0 0 0-6 0v3l-3.5 2z"/></svg></button></div></section>
 <button id="pop" hidden></button>
-<div id="sheet" hidden></div><div id="view" hidden><img id="vi" alt="Status photo"><p id="vt"></p></div>
+<div id="sheet" hidden></div><div id="wait" hidden><span id="wn"></span><button id="wa">End and answer</button><button id="wd" class="stop">Decline</button></div><div id="view" hidden><img id="vi" alt="Status photo"><p id="vt"></p></div>
 <div id="st" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -127,6 +129,9 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 firebase.initializeApp({apiKey:"AIzaSyBfjMHZx1-XA5AofSNXKZaX83RmASK52nU",authDomain:"nearvoice-ddd6c.firebaseapp.com",databaseURL:"https://nearvoice-ddd6c-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"nearvoice-ddd6c",appId:"1:652764058619:web:bed9bc760700862429315e"});
+const b64=a=>{const u=new Uint8Array(a);let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)};
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const seal=async(d,k)=>{const iv=crypto.getRandomValues(new Uint8Array(12));return{e:1,iv:b64(iv),c:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(d))))}};
 class Ev{h={};on(e,f){this.h[e]=f}emit(e,a){this.h[e]?.(a)}}
 const rid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 class Peer extends Ev{
@@ -159,8 +164,13 @@ class Peer extends Ev{
     this.box.off();
     this.box.on('child_added',s=>{const m=s.val();s.ref.remove();this.get(m)});
     this.mail=this.mail||this.ref('msgs/'+this.id);this.mail.off();
-    this.mail.on('child_added',s=>{const m=s.val(),c=new Ev();c.peer=m.from;c.send=()=>{};this.emit('connection',c);c.emit('data',m.data);s.ref.remove()});
+    this.mail.on('child_added',s=>{this.chain=(this.chain||Promise.resolve()).then(async()=>{
+      const m=s.val(),c=new Ev();let data=m.data;c.peer=m.from;c.send=()=>{};
+      if(data?.e){const k=await this.shared(m.from);data=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(data.iv)},k,unb64(data.c))))}
+      this.emit('connection',c);c.emit('data',data);await s.ref.remove();
+    }).catch(()=>{say('A message could not be decrypted');s.ref.remove()})});
     const seen=this.ref('seen/'+this.id);seen.onDisconnect().set(firebase.database.ServerValue.TIMESTAMP).catch(()=>{});
+    await this.setupKey();if(this.destroyed)return;
     this.open=true;this.emit('open');
   }
   push(to,m){return this.ref('inbox/'+to).push({...m,from:this.id,t:firebase.database.ServerValue.TIMESTAMP})}
@@ -195,7 +205,20 @@ class Peer extends Ev{
     });
     return c;
   }
-  store(to,data){return this.ref('msgs/'+to).push({from:this.id,data})}
+  async store(to,data){const k=await this.shared(to);return this.ref('msgs/'+to).push({from:this.id,data:k?await seal(data,k):data})}
+  async shared(to){
+    try{const v=(await this.ref('keys/'+to).get()).val();if(!v||!this.pair)return null;
+      const pub=await crypto.subtle.importKey('raw',unb64(v),{name:'ECDH',namedCurve:'P-256'},false,[]);
+      return await crypto.subtle.deriveKey({name:'ECDH',public:pub},this.pair.privateKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    }catch{return null}
+  }
+  async setupKey(){
+    try{
+      this.pair=await mdb('get','key');
+      if(!this.pair){this.pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);await mdb('put','key',this.pair)}
+      await this.ref('keys/'+this.id).set(b64(await crypto.subtle.exportKey('raw',this.pair.publicKey)));
+    }catch{}
+  }
   release(){this.ref('msgs/'+this.id).remove();this.ref('owners/'+this.id).remove()}
   async ping(to,data){try{if((await this.ref('online/'+to).get()).exists())await this.push(to,{type:'data',cid:'x',data})}catch{}}
   reconnect(){}
@@ -308,7 +331,7 @@ function watch(n){
   });
   unwatch=()=>r.off('value',f);
 }
-function open_(n){to=n;history.pushState(1,'');show('chat');$('who').textContent=name(n);setReply('');sub2('');watch(n);draw();readAll(n)}
+function open_(n){to=n;history.pushState(1,'');show('chat');$('who').textContent=name(n);setReply('');sub2('');$('txt').placeholder='Message';peer?.shared?.(P+n).then(k=>{if(to===n&&k)$('txt').placeholder='Encrypted message'});watch(n);draw();readAll(n)}
 function add(n,x,mine,a,id,q,mt){
   chats=[...chats,{n,x,mine,a,id,q,mt,s:mine?1:0}].slice(-150);
   while(chats.length>1){try{localStorage.setItem('nvchat',JSON.stringify(chats));break}catch{chats.shift()}}
@@ -437,6 +460,15 @@ $('file').onchange=async e=>{
     deliver(n,{k:'m',x,id,q},async()=>{try{await mdb('put',id,x);add(n,mt==='image'?'Photo':'Video',true,0,id,q,mt);setReply('');say('Sent')}catch{say('Sent, but could not save a copy')}});
   }catch{say('Could not read that file')}
 };
+let waiting,wt;
+function endWait(){waiting=null;clearTimeout(wt);$('wait').hidden=true}
+function waitCall(c){
+  if(waiting||call.peer===c.peer)return c.close();
+  waiting=c;$('wn').textContent=name(c.peer.slice(P.length))+' is calling';$('wait').hidden=false;navigator.vibrate?.([300,200,300]);
+  c.on('close',()=>{if(waiting===c)endWait()});wt=setTimeout(()=>$('wd').click(),45000);
+}
+$('wd').onclick=()=>{const c=waiting;endWait();c?.close()};
+$('wa').onclick=()=>{const c=waiting;if(!c)return;endWait();hang();peer.emit('call',c);$('ans').click()};
 function start(){
   home();if(peer)return;
   const p=peer=new Peer(P+me.num);
@@ -452,7 +484,7 @@ function start(){
     }else say('Error: '+e.type);
   });
   p.on('call',c=>{
-    if(call)return c.close();
+    if(call)return waitCall(c);
     wire(c);ui(c.peer.slice(P.length),true,c.metadata?.video);cur={n:c.peer.slice(P.length),d:'miss',t:Date.now()};saveDp(c.peer.slice(P.length),c.metadata?.photo);startRing();if(window.Native?.takeAnswer())$('ans').click();
   });
   p.on('connection',c=>c.on('data',m=>{
