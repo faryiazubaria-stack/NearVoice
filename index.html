@@ -250,10 +250,11 @@ function drop(match){chats=chats.filter(q=>!match(q));keep('nvchat',chats);if(!$
 function removeAll(m){
   if(!confirm('Delete this message for everyone?'))return;
   if(!peer?.open)return say('You are offline');
-  deliver(m.n,{k:'del',id:m.id},()=>{drop(q=>q===m||(q.mine&&q.id===m.id));say('Deleted for everyone')});
+  const later=chats.slice(chats.indexOf(m)+1).filter(q=>q.mine&&q.n===m.n&&q.x===m.x).length;
+  deliver(m.n,m.id?{k:'del',id:m.id}:{k:'del',x:m.x,later},()=>{drop(q=>q===m);say('Deleted for everyone')});
 }
 function draw(){
-  $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{const p=document.createElement('p');if(m.a){const a=document.createElement('audio');a.controls=true;a.src=m.x;p.append(a)}else p.textContent=m.x;if(m.mine){p.className='me';if(m.id){
+  $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{const p=document.createElement('p');if(m.a){const a=document.createElement('audio');a.controls=true;a.src=m.x;p.append(a)}else p.textContent=m.x;if(m.mine){p.className='me';{
     if(m.a){const d=document.createElement('button');d.textContent='Delete for everyone';d.onclick=()=>removeAll(m);p.append(d)}else p.onclick=()=>removeAll(m)
   }}return p}));
   $('log').scrollTop=1e7;
@@ -352,7 +353,7 @@ function start(){
   p.on('connection',c=>c.on('data',m=>{
     const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
     if(m?.k==='end'){if(call?.peer===c.peer){reset();say('Call ended')}return}
-    if(m?.k==='del'){drop(q=>q.n===n&&!q.mine&&q.id===m.id);c.send('ok');return}
+    if(m?.k==='del'){const t=m.id?chats.find(q=>q.n===n&&!q.mine&&q.id===m.id):chats.filter(q=>q.n===n&&!q.mine&&(q.x===m.x||q.x===String(m.x).slice(0,1000))).reverse()[m.later||0];if(t)drop(q=>q===t);c.send('ok');return}
     if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1,m.id)}else add(n,x.slice(0,1000),false,0,m?.id);
     c.send('ok');popup(n,m?.k==='a'?'Voice message':x.slice(0,80));
   }));
