@@ -54,6 +54,9 @@ button{transition:transform .12s}
 #av,#av2{display:block;width:120px;height:120px;border-radius:50%;line-height:120px;font-size:50px;background:linear-gradient(135deg,#7c3aed,#06b6d4) center/cover}
 #av2{background-image:linear-gradient(135deg,#f59e0b,#e11d48)}
 #callui.video.live #dps{display:none}#cn{display:none}
+#pop{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:20;text-align:left;background:var(--card);color:var(--fg);box-shadow:0 8px 24px #0006;animation:drop .25s ease-out;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pop small{display:block;font-weight:400;opacity:.7;overflow:hidden;text-overflow:ellipsis}
+@keyframes drop{from{opacity:0;transform:translateY(-30px)}}
 </style></head><body>
 <section id="form" hidden><header><b>NearVoice</b></header><div class="body">
 <input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
@@ -71,6 +74,7 @@ button{transition:transform .12s}
 <section id="callui" hidden><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>
 <div id="who2"><div id="dps"><figure><span id="av"></span><figcaption id="fc"></figcaption></figure><figure><span id="av2"></span><figcaption>You</figcaption></figure></div><span id="cn"></span><span id="cs"></span></div>
 <div class="acts"><button id="mute" aria-label="Mute">🎙️</button><button id="cam" aria-label="Camera">📷</button><button id="ans" aria-label="Answer">📞</button><button id="end" class="stop" aria-label="End">✖</button></div></section>
+<button id="pop" hidden></button>
 <div id="st" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -196,6 +200,14 @@ async function subscribe(){
   }catch{say('Could not turn on call notifications')}
 }
 $('allow').onclick=async()=>{if(await window.Notification?.requestPermission()==='granted'){await subscribe();$('allow').hidden=true}else say('Allow notifications in app settings')};
+let pt;
+function popup(n,text){
+  navigator.vibrate?.(150);
+  try{const c=new AudioContext(),o=c.createOscillator();o.frequency.value=880;o.connect(c.destination);o.start();o.stop(c.currentTime+.15);o.onended=()=>c.close()}catch{}
+  if(to===n&&!$('chat').hidden)return;
+  const b=$('pop'),t=document.createElement('small');b.textContent=name(n);t.textContent=text;b.append(t);b.hidden=false;
+  b.onclick=()=>{b.hidden=true;if(!call)open_(n)};clearTimeout(pt);pt=setTimeout(()=>b.hidden=true,4000);
+}
 function home(){
   $('allow').hidden=!!window.Native||window.Notification?.permission==='granted';
   to='';show('home');$('hi').textContent=me.name;
@@ -302,7 +314,7 @@ function start(){
     const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
     if(m?.k==='end'){if(call?.peer===c.peer){reset();say('Call ended')}return}
     if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1)}else add(n,x.slice(0,1000),false);
-    c.send('ok');say('Message from '+name(n));
+    c.send('ok');popup(n,m?.k==='a'?'🎤 Voice message':x.slice(0,80));
   }));
 }
 function revive(){
