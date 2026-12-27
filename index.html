@@ -85,6 +85,12 @@ nav button{flex:1;background:none;color:var(--fg);opacity:.55}nav .sel{opacity:1
 #callui .acts button.on{background:#38BDF833;color:#38BDF8;box-shadow:0 0 0 2px #38BDF8,0 0 18px #38BDF866}
 #callui .acts button{flex:none}#callui div.acts{gap:8px;padding:10px;align-items:center}#callui .acts button:not(.stop):not(#ans){width:52px;height:52px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#sub{display:block;font-size:12px;font-weight:400;opacity:.65}
+.quote{display:block;border-left:3px solid #38BDF8;padding:4px 8px;margin-bottom:4px;opacity:.75;border-radius:6px;background:#0003}
+.tick{font-size:12px;margin-left:8px;opacity:.7;letter-spacing:-3px}.tick.read{color:#67e8f9;opacity:1}
+.opt{display:block;background:none;padding:4px;font-size:12px}#rq{margin:0 8px;text-align:left;background:var(--card);color:var(--fg)}
+#sheet{position:fixed;left:8px;right:8px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:24px;background:var(--card);box-shadow:0 -8px 30px #0008}
+#flip{position:absolute;z-index:3;left:12px;top:calc(56px + env(safe-area-inset-top))}
 </style></head><body>
 <section id="form" hidden><header><b>NearVoice</b></header><div class="body">
 <input id="nm" placeholder="Your name" maxlength="30"><input id="ph" inputmode="numeric" placeholder="Number with country code">
@@ -94,8 +100,8 @@ nav button{flex:1;background:none;color:var(--fg);opacity:.55}nav .sel{opacity:1
 <div class="body" id="pad" hidden><input id="dn" inputmode="none" readonly aria-label="Number"><div id="keys"></div><div class="row"><button id="dcall" aria-label="Call"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button><button id="ddel" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button></div></div>
 <nav><button data-t="list" class="sel">Chats</button><button data-t="recents">Recents</button><button data-t="pad">Keypad</button></nav>
 <div class="bar"><input id="fn" placeholder="Friend name" maxlength="30"><input id="fp" inputmode="numeric" placeholder="923001234567"><button id="addf">Save</button></div></section>
-<section id="chat" hidden><header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b id="who"></b><button id="vid" aria-label="Video call"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></button><button id="voc" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button></header>
-<div class="body" id="log"></div>
+<section id="chat" hidden><header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b><span id="who"></span><small id="sub"></small></b><button id="vid" aria-label="Video call"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></button><button id="voc" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button></header>
+<div class="body" id="log"></div><button id="rq" hidden></button>
 <div class="bar"><input id="txt" placeholder="Message"><button id="rec" aria-label="Record voice message"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="m4 12 16-8-6 16-3-6z"/></svg></button></div></section>
 <section id="setui" hidden><header><button id="back2" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b>Settings</b></header><div class="body">
 <div id="my"></div><button id="edit">Edit name and photo</button>
@@ -103,9 +109,10 @@ nav button{flex:1;background:none;color:var(--fg);opacity:.55}nav .sel{opacity:1
 <button id="theme">Light / Dark theme</button>
 <button id="out" class="stop">Log out</button></div></section>
 <section id="callui" hidden><div id="pill"><span>Encrypted</span><svg id="sig" viewBox="0 0 24 24"><path d="M5 19v-3"/><path d="M10 19v-7"/><path d="M15 19V8"/><path d="M20 19V4"/></svg></div><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>
-<div id="who2"><div id="dps"><figure><span id="av"></span><figcaption id="fc"></figcaption></figure><figure><span id="av2"></span><figcaption>You</figcaption></figure></div><span id="cn"></span><span id="cs"></span></div>
+<button id="flip" hidden>Flip camera</button><div id="who2"><div id="dps"><figure><span id="av"></span><figcaption id="fc"></figcaption></figure><figure><span id="av2"></span><figcaption>You</figcaption></figure></div><span id="cn"></span><span id="cs"></span></div>
 <div class="acts"><button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="cam" aria-label="Camera"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></button><button id="loud" aria-label="Loud" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button><button id="hold" aria-label="Hold"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button><button id="ans" aria-label="Answer"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button><button id="end" class="stop" aria-label="End"><svg viewBox="0 0 24 24"><path d="M3 15c5-5 13-5 18 0l-2.5 3-3.5-2v-3a10 10 0 0 0-6 0v3l-3.5 2z"/></svg></button></div></section>
 <button id="pop" hidden></button>
+<div id="sheet" hidden></div>
 <div id="st" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -146,6 +153,7 @@ class Peer extends Ev{
     this.box.on('child_added',s=>{const m=s.val();s.ref.remove();this.get(m)});
     this.mail=this.mail||this.ref('msgs/'+this.id);this.mail.off();
     this.mail.on('child_added',s=>{const m=s.val(),c=new Ev();c.peer=m.from;c.send=()=>{};this.emit('connection',c);c.emit('data',m.data);s.ref.remove()});
+    const seen=this.ref('seen/'+this.id);seen.onDisconnect().set(firebase.database.ServerValue.TIMESTAMP).catch(()=>{});
     this.open=true;this.emit('open');
   }
   push(to,m){return this.ref('inbox/'+to).push({...m,from:this.id,t:firebase.database.ServerValue.TIMESTAMP})}
@@ -182,6 +190,7 @@ class Peer extends Ev{
   }
   store(to,data){return this.ref('msgs/'+to).push({from:this.id,data})}
   release(){this.ref('msgs/'+this.id).remove();this.ref('owners/'+this.id).remove()}
+  async ping(to,data){try{if((await this.ref('online/'+to).get()).exists())await this.push(to,{type:'data',cid:'x',data})}catch{}}
   reconnect(){}
   destroy(){
     if(this.destroyed)return;
@@ -260,15 +269,37 @@ function removeAll(m){
   const later=chats.slice(chats.indexOf(m)+1).filter(q=>q.mine&&q.n===m.n&&q.x===m.x).length;
   deliver(m.n,m.id?{k:'del',id:m.id}:{k:'del',x:m.x,later},()=>{drop(q=>q===m);say('Deleted for everyone')});
 }
+let reply='',ty,pinged=0,unwatch;
+const receipt=(n,id,v)=>peer?.open&&peer.store(P+n,{k:'rc',id,s:v}).catch(()=>{});
+function readAll(n){let c=0;chats.forEach(m=>{if(m.n===n&&!m.mine&&m.id&&!m.r&&peer?.open){m.r=1;c++;receipt(n,m.id,3)}});if(c)keep('nvchat',chats)}
+function setReply(t){reply=t;$('rq').hidden=!t;$('rq').textContent=t?'↩ '+t+'  (tap to cancel)':''}
+function sheet(m){
+  const d=$('sheet'),btn=(t,f)=>{const x=document.createElement('button');x.textContent=t;x.onclick=()=>{d.hidden=true;f()};return x};
+  d.replaceChildren(btn('Reply',()=>{setReply(m.a?'Voice message':m.x.slice(0,80));$('txt').focus()}),...(m.mine?[btn('Delete for everyone',()=>removeAll(m))]:[]),btn('Cancel',()=>{}));d.hidden=false;
+}
 function draw(){
-  $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{const p=document.createElement('p');if(m.a){const a=document.createElement('audio');a.controls=true;a.src=m.x;p.append(a)}else p.textContent=m.x;if(m.mine){p.className='me';{
-    if(m.a){const d=document.createElement('button');d.textContent='Delete for everyone';d.onclick=()=>removeAll(m);p.append(d)}else p.onclick=()=>removeAll(m)
-  }}return p}));
+  $('log').replaceChildren(...chats.filter(m=>m.n===to).map(m=>{
+    const p=document.createElement('p'),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;p.append(e);return e};
+    if(m.q)el('small','quote').textContent=m.q;
+    if(m.a){const au=el('audio');au.controls=true;au.src=m.x;const o=el('button','opt');o.textContent='Options';o.onclick=()=>sheet(m)}
+    else{p.append(m.x);p.onclick=()=>sheet(m)}
+    if(m.mine){p.className='me';el('span','tick'+(m.s===3?' read':'')).textContent=m.s>=2?'✓✓':'✓'}
+    return p}));
   $('log').scrollTop=1e7;
 }
-function open_(n){to=n;history.pushState(1,'');show('chat');$('who').textContent=name(n);draw()}
-function add(n,x,mine,a,id){
-  chats=[...chats,{n,x,mine,a,id}].slice(-150);
+const sub2=t=>$('sub').textContent=t;
+function typing(){sub2('typing…');clearTimeout(ty);ty=setTimeout(()=>watch(to),3000)}
+function watch(n){
+  unwatch?.();unwatch=null;if(!n)return;
+  const r=firebase.database().ref('online/'+P+n),f=r.on('value',async q=>{
+    if(q.exists())return sub2('online');sub2('');
+    try{const v=(await firebase.database().ref('seen/'+P+n).once('value')).val();if(v&&to===n)sub2('last seen '+new Date(v).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}catch{}
+  });
+  unwatch=()=>r.off('value',f);
+}
+function open_(n){to=n;history.pushState(1,'');show('chat');$('who').textContent=name(n);setReply('');sub2('');watch(n);draw();readAll(n)}
+function add(n,x,mine,a,id,q){
+  chats=[...chats,{n,x,mine,a,id,q,s:mine?1:0}].slice(-150);
   while(chats.length>1){try{localStorage.setItem('nvchat',JSON.stringify(chats));break}catch{chats.shift()}}
   if(to===n)draw();else if(!$('home').hidden)home();
 }
@@ -283,13 +314,13 @@ function deliver(n,msg,done){
   c.on('data',()=>{ok=true;done?.();c.close()});
   setTimeout(()=>{if(!ok&&done){say('Not sent. Friend may be offline');c.close()}},20000);
 }
-$('send').onclick=()=>{const x=$('txt').value.trim(),n=to;if(x){const id=rid();deliver(n,{k:'t',x,id},()=>{add(n,x,true,0,id);$('txt').value=''})}};
+$('send').onclick=()=>{const x=$('txt').value.trim(),n=to;if(x){const id=rid(),q=reply;deliver(n,{k:'t',x,id,q},()=>{add(n,x,true,0,id,q);$('txt').value='';setReply('')})}};
 $('rec').onclick=async()=>{
   if(rec)return rec.stop();
   const n=to;let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return say('Please allow the microphone')}
   const parts=[],r=rec=new MediaRecorder(s,{audioBitsPerSecond:24000}),t=setTimeout(()=>r.state==='recording'&&r.stop(),60000);
   r.ondataavailable=e=>parts.push(e.data);
-  r.onstop=()=>{clearTimeout(t);rec=null;$('rec').innerHTML=IC.mic;s.getTracks().forEach(t=>t.stop());const f=new FileReader();f.onload=()=>{const id=rid();deliver(n,{k:'a',x:f.result,id},()=>{add(n,f.result,true,1,id);say('Sent')})};f.readAsDataURL(new Blob(parts,{type:r.mimeType}))};
+  r.onstop=()=>{clearTimeout(t);rec=null;$('rec').innerHTML=IC.mic;s.getTracks().forEach(t=>t.stop());const f=new FileReader();f.onload=()=>{const id=rid(),q=reply;deliver(n,{k:'a',x:f.result,id,q},()=>{add(n,f.result,true,1,id,q);setReply('')})};f.readAsDataURL(new Blob(parts,{type:r.mimeType}))};
   r.start();$('rec').innerHTML=IC.stop;say('Recording. Tap again to send');
 };
 function startRing(){
@@ -302,7 +333,7 @@ function stopRing(){ring?.pause();ring=null;beep?.();beep=null;navigator.vibrate
 function reset(){
   window.Native?.stopRing?.();dialing=null;clearTimeout(dt);clearInterval(timer);timer=null;$('rv').className=$('lv').className='';stopRing();media?.getTracks().forEach(t=>t.stop());media=null;
   const c=call;call=null;c?.close();
-  $('rv').srcObject=$('lv').srcObject=null;$('callui').hidden=true;held=false;$('rv').muted=false;setLoud(false);icon('mute','mic');icon('cam','video');icon('hold','pause');logCall();
+  $('rv').srcObject=$('lv').srcObject=null;$('callui').hidden=true;$('flip').hidden=true;facing='user';held=false;$('rv').muted=false;setLoud(false);icon('mute','mic');icon('cam','video');icon('hold','pause');logCall();
 }
 function hang(){if(call)deliver(call.peer.slice(P.length),{k:'end'});reset()}
 const getMedia=async video=>{try{return await navigator.mediaDevices.getUserMedia({audio:true,video})}catch{say('Please allow microphone and camera')}};
@@ -315,7 +346,7 @@ function wire(c){
   call=c;
   c.on('stream',s=>{if(call===c){dialing=null;clearTimeout(dt);stopRing();$('rv').srcObject=s;$('callui').classList.add('live');
     if(c.metadata?.video)$('rv').className='on';
-    if(!timer){let t=0;const f=()=>{const v=Math.floor(t/60)+':'+String(t++%60).padStart(2,'0');$('cs').textContent=held?'On Hold':v+' · Encrypted'};f();timer=setInterval(f,1000)}}});
+    if(!timer){let t=0;const f=()=>{const v=Math.floor(t/60)+':'+String(t++%60).padStart(2,'0');$('cs').textContent=held?'On Hold':v+' · Encrypted';$('flip').hidden=!media?.getVideoTracks().length};f();timer=setInterval(f,1000)}}});
   c.on('close',()=>{if(call===c&&!dialing){reset();say('Call ended')}});
 }
 async function dial(video){
@@ -339,6 +370,17 @@ $('ans').onclick=async()=>{
 $('end').onclick=hang;
 $('mute').onclick=()=>{const t=media?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;icon('mute',t.enabled?'mic':'micoff',!t.enabled)}};
 $('cam').onclick=()=>{const t=media?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;icon('cam',t.enabled?'video':'videooff',!t.enabled)}};
+$('rq').onclick=()=>setReply('');
+$('txt').oninput=()=>{if(Date.now()-pinged>2000&&to){pinged=Date.now();peer?.ping?.(P+to,{k:'typ'})}};
+let facing='user';
+$('flip').onclick=async()=>{
+  const old=media?.getVideoTracks()[0];if(!old)return;
+  facing=facing==='user'?'environment':'user';old.stop();
+  try{const t=(await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}})).getVideoTracks()[0];
+    await call.pc.getSenders().find(q=>q.track?.kind==='video')?.replaceTrack(t);
+    media.removeTrack(old);media.addTrack(t);$('lv').srcObject=media;
+  }catch{say('Could not switch camera')}
+};
 function start(){
   home();if(peer)return;
   const p=peer=new Peer(P+me.num);
@@ -361,7 +403,11 @@ function start(){
     const n=clean(c.peer.slice(P.length)),x=String(m?.x??m);
     if(m?.k==='end'){if(call?.peer===c.peer){reset();say('Call ended')}return}
     if(m?.k==='del'){const t=m.id?chats.find(q=>q.n===n&&!q.mine&&q.id===m.id):chats.filter(q=>q.n===n&&!q.mine&&(q.x===m.x||q.x===String(m.x).slice(0,1000))).reverse()[m.later||0];if(t)drop(q=>q===t);c.send('ok');return}
-    if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1,m.id)}else add(n,x.slice(0,1000),false,0,m?.id);
+    if(m?.k==='typ'){if(to===n)typing();return}
+    if(m?.k==='rc'){const g=chats.find(q=>q.mine&&q.n===n&&q.id===m.id);if(g&&m.s>g.s){g.s=m.s;keep('nvchat',chats);if(to===n)draw()}return}
+    const quote=String(m?.q||'').slice(0,80);
+    if(m?.k==='a'){if(!x.startsWith('data:audio')&&!x.startsWith('data:video/webm'))return;add(n,x,false,1,m.id,quote)}else add(n,x.slice(0,1000),false,0,m?.id,quote);
+    if(m?.id){if(to===n&&!$('chat').hidden&&!document.hidden)readAll(n);else receipt(n,m.id,2)}
     c.send('ok');popup(n,m?.k==='a'?'Voice message':x.slice(0,80));
   }));
 }
